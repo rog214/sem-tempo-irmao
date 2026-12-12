@@ -55,19 +55,6 @@
   gap: 1rem;
 }
 
-.barra-provedores {
-  display: none;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-
-  @media (min-width: 640px) {
-    display: inline;
-  }
-}
-
 .alternador-tema {
   width: 34px;
   height: 34px;
