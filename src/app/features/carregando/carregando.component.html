@@ -1,0 +1,15 @@
+<section
+  class="container-carregamento"
+  role="status"
+  aria-live="polite"
+  aria-labelledby="titulo-carregamento"
+>
+  <div class="barra-progresso" aria-hidden="true">
+    <span class="barra-curso"></span>
+  </div>
+
+  <h1 id="titulo-carregamento" class="titulo-carregamento">Resumindo o vídeo...</h1>
+  <p class="etapa-carregamento">{{ etapa() }}</p>
+
+  <button type="button" class="btn-cancelar" (click)="cancelar()">Cancelar</button>
+</section>

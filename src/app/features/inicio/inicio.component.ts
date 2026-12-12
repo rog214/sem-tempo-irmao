@@ -1,0 +1,194 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { Router } from '@angular/router';
+import { ConfiguracoesService } from '../../core/services/configuracoes.service';
+import { ProvedorIa } from '../../core/models/resumo.model';
+import { ehUrlHttpValida, extrairIdYoutube } from '../../shared/utils/video.util';
+
+const URL_VIDEO_DEMO = 'https://www.youtube.com/watch?v=aircAruvnKk';
+
+function validarUrlVideo(controle: AbstractControl): ValidationErrors | null {
+  const valor = String(controle.value ?? '').trim();
+  if (!valor) return null;
+  return ehUrlHttpValida(valor) ? null : { urlInvalida: true };
+}
+
+interface OpcaoProvedor {
+  id: ProvedorIa;
+  rotulo: string;
+}
+
+@Component({
+  selector: 'app-inicio',
+  imports: [ReactiveFormsModule],
+  templateUrl: './inicio.component.html',
+  styleUrl: './inicio.component.scss',
+})
+export class InicioComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
+  private readonly configuracoesService = inject(ConfiguracoesService);
+
+  readonly provedores: readonly OpcaoProvedor[] = [
+    { id: 'gemini', rotulo: 'Gemini' },
+    { id: 'openai', rotulo: 'GPT' },
+    { id: 'claude', rotulo: 'Claude' },
+  ];
+
+  readonly secoesEstrutura = [
+    { numero: '01', titulo: 'Visão Geral' },
+    { numero: '02', titulo: 'Tópicos & Timestamps' },
+    { numero: '03', titulo: 'Detalhes Importantes' },
+    { numero: '04', titulo: 'Conclusão' },
+  ] as const;
+
+  readonly formulario: FormGroup;
+  readonly mostrarChave = signal(false);
+  readonly mostrarTranscricao = signal(false);
+  readonly modoDemoAtivo = signal(false);
+  readonly provedorAtual = signal<ProvedorIa>('gemini');
+  readonly idYoutubeDetectado = signal<string | null>(null);
+  readonly podeEnviar = signal(false);
+
+  readonly miniaturaPrevia = computed(() => {
+    const id = this.idYoutubeDetectado();
+    return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null;
+  });
+
+  private urlAnteriorAntesDemo = '';
+
+  constructor() {
+    const configAtual = this.configuracoesService.obterConfigAtual();
+    const urlInicial = configAtual.urlVideo === URL_VIDEO_DEMO ? '' : configAtual.urlVideo;
+    this.urlAnteriorAntesDemo = urlInicial;
+
+    this.formulario = this.fb.group({
+      modoDemo: [configAtual.modoDemo],
+      provedor: [configAtual.provedor, Validators.required],
+      chaveApi: [configAtual.chaveApi, Validators.required],
+      urlVideo: [urlInicial, [Validators.required, validarUrlVideo]],
+      transcricaoManual: [configAtual.transcricaoManual],
+    });
+
+    if (configAtual.transcricaoManual.trim().length > 0) {
+      this.mostrarTranscricao.set(true);
+    }
+
+    this.aplicarEstadoDemo(configAtual.modoDemo);
+    this.sincronizarSinais();
+
+    this.formulario
+      .get('modoDemo')
+      ?.valueChanges.pipe(takeUntilDestroyed())
+      .subscribe((ativo: boolean) => {
+        this.aplicarEstadoDemo(!!ativo);
+        this.sincronizarSinais();
+      });
+
+    this.formulario.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.sincronizarSinais();
+    });
+
+    this.formulario.statusChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.sincronizarSinais();
+    });
+  }
+
+  get dicaProvedor(): string {
+    if (this.modoDemoAtivo()) {
+      return 'Modo demonstração ativo — nenhuma chamada externa será feita.';
+    }
+    if (this.provedorAtual() === 'gemini') {
+      return 'Analisa links públicos do YouTube diretamente, sem depender de legendas.';
+    }
+    return 'Extrai automaticamente legendas e timestamps de links públicos do YouTube.';
+  }
+
+  get erroUrlVisivel(): boolean {
+    const controle = this.formulario.get('urlVideo');
+    return !this.modoDemoAtivo() && !!controle && controle.touched && !!controle.errors?.['urlInvalida'];
+  }
+
+  selecionarProvedor(provedor: ProvedorIa): void {
+    this.formulario.get('provedor')?.setValue(provedor);
+    this.sincronizarSinais();
+  }
+
+  alternarVisibilidadeChave(): void {
+    this.mostrarChave.update((visivel) => !visivel);
+  }
+
+  alternarTranscricaoManual(): void {
+    this.mostrarTranscricao.update((visivel) => !visivel);
+  }
+
+  resumirVideo(): void {
+    this.formulario.markAllAsTouched();
+    this.sincronizarSinais();
+
+    if (this.formulario.invalid) return;
+
+    const valores = this.formulario.getRawValue();
+    const modoDemo = !!valores.modoDemo;
+
+    this.configuracoesService.atualizarConfig({
+      modoDemo,
+      provedor: valores.provedor as ProvedorIa,
+      chaveApi: String(valores.chaveApi ?? '').trim(),
+      urlVideo: modoDemo ? this.urlAnteriorAntesDemo : String(valores.urlVideo ?? '').trim(),
+      transcricaoManual: String(valores.transcricaoManual ?? '').trim(),
+    });
+
+    this.router.navigate(['/resumo']);
+  }
+
+  private aplicarEstadoDemo(ativo: boolean): void {
+    const chaveCtrl = this.formulario.get('chaveApi');
+    const urlCtrl = this.formulario.get('urlVideo');
+    const transcricaoCtrl = this.formulario.get('transcricaoManual');
+
+    this.modoDemoAtivo.set(ativo);
+
+    if (ativo) {
+      const valorAtual = String(urlCtrl?.value ?? '').trim();
+      if (valorAtual && valorAtual !== URL_VIDEO_DEMO) {
+        this.urlAnteriorAntesDemo = valorAtual;
+      }
+
+      chaveCtrl?.clearValidators();
+      chaveCtrl?.updateValueAndValidity({ emitEvent: false });
+
+      urlCtrl?.clearValidators();
+      urlCtrl?.setValue(URL_VIDEO_DEMO, { emitEvent: false });
+      urlCtrl?.disable({ emitEvent: false });
+      urlCtrl?.updateValueAndValidity({ emitEvent: false });
+
+      transcricaoCtrl?.disable({ emitEvent: false });
+    } else {
+      chaveCtrl?.setValidators(Validators.required);
+      chaveCtrl?.updateValueAndValidity({ emitEvent: false });
+
+      urlCtrl?.enable({ emitEvent: false });
+      urlCtrl?.setValidators([Validators.required, validarUrlVideo]);
+      urlCtrl?.setValue(this.urlAnteriorAntesDemo, { emitEvent: false });
+      urlCtrl?.updateValueAndValidity({ emitEvent: false });
+
+      transcricaoCtrl?.enable({ emitEvent: false });
+    }
+  }
+
+  private sincronizarSinais(): void {
+    const valores = this.formulario.getRawValue();
+    this.provedorAtual.set((valores.provedor as ProvedorIa) || 'gemini');
+    this.idYoutubeDetectado.set(extrairIdYoutube(String(valores.urlVideo ?? '')));
+    this.podeEnviar.set(this.formulario.valid);
+  }
+}

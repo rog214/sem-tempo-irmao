@@ -1,0 +1,206 @@
+<section class="grade-inicio">
+  <div class="coluna-editorial">
+    <div class="bloco-titulo">
+      <span class="cruz-registro" aria-hidden="true">+</span>
+      <h1>
+        Menos enrolação.<br />
+        Direto à <em>essência.</em>
+      </h1>
+      <p class="subtitulo">
+        Cole o link de um vídeo e receba um resumo estruturado, sem introduções longas,
+        patrocinadores ou rodeios.
+      </p>
+
+      @if (miniaturaPrevia(); as miniatura) {
+        <div class="chip-video">
+          <span class="chip-miniatura">
+            <img [src]="miniatura" alt="Prévia do vídeo do YouTube" />
+          </span>
+          <span class="chip-texto">
+            <strong>{{ modoDemoAtivo() ? 'Vídeo demonstrativo pronto' : 'Vídeo do YouTube pronto' }}</strong>
+            <span>{{ modoDemoAtivo() ? '3Blue1Brown · Aula de exemplo' : 'Extração automática habilitada' }}</span>
+          </span>
+        </div>
+      }
+    </div>
+
+    <div class="indice-estrutura" aria-label="Estrutura do resumo gerado">
+      @for (item of secoesEstrutura; track item.numero) {
+        <div class="indice-item">
+          <span class="indice-numero">{{ item.numero }}</span>
+          <span class="indice-nome">{{ item.titulo }}</span>
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="coluna-controle">
+    <form [formGroup]="formulario" (ngSubmit)="resumirVideo()" novalidate class="formulario">
+      <div class="campo">
+        <div class="campo-topo">
+          <span class="campo-rotulo" id="provedor-rotulo">Provedor de IA</span>
+          <label
+            class="alternador-demo"
+            [class.ativo]="modoDemoAtivo()"
+            title="Testar o resumo estruturado sem precisar de chave de API"
+          >
+            <span class="demo-rotulo">Modo Demo</span>
+            <input type="checkbox" formControlName="modoDemo" />
+            <span class="trilho"></span>
+          </label>
+        </div>
+
+        <div class="segmento-provedores" role="radiogroup" aria-labelledby="provedor-rotulo">
+          @for (item of provedores; track item.id) {
+            <button
+              type="button"
+              role="radio"
+              class="segmento-btn"
+              [class.ativo]="provedorAtual() === item.id"
+              [attr.aria-checked]="provedorAtual() === item.id"
+              (click)="selecionarProvedor(item.id)"
+            >
+              {{ item.rotulo }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="campo">
+        <label class="campo-rotulo" for="chaveApi">Chave da API</label>
+        <div class="campo-entrada-acao">
+          <input
+            [type]="mostrarChave() ? 'text' : 'password'"
+            id="chaveApi"
+            formControlName="chaveApi"
+            autocomplete="off"
+            spellcheck="false"
+            [placeholder]="
+              modoDemoAtivo()
+                ? 'Modo Demo ativo — chave opcional'
+                : 'Sua chave secreta da API'
+            "
+          />
+          <button
+            type="button"
+            class="btn-olho"
+            (click)="alternarVisibilidadeChave()"
+            [attr.aria-label]="mostrarChave() ? 'Ocultar chave da API' : 'Mostrar chave da API'"
+            [title]="mostrarChave() ? 'Ocultar' : 'Mostrar'"
+          >
+            @if (mostrarChave()) {
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path>
+                <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+                <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path>
+                <path d="m2 2 20 20"></path>
+              </svg>
+            } @else {
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            }
+          </button>
+        </div>
+        <small class="dica">
+          {{
+            modoDemoAtivo()
+              ? 'Nenhuma chave será usada enquanto o Modo Demo estiver ativo.'
+              : 'Mantida apenas nesta sessão e enviada direto para o provedor escolhido.'
+          }}
+        </small>
+      </div>
+
+      <div class="campo">
+        <div class="campo-topo">
+          <label class="campo-rotulo" for="urlVideo">Link do vídeo</label>
+          @if (idYoutubeDetectado()) {
+            <span class="tag-mono">YOUTUBE</span>
+          }
+        </div>
+        <input
+          type="url"
+          id="urlVideo"
+          formControlName="urlVideo"
+          inputmode="url"
+          placeholder="https://www.youtube.com/watch?v=..."
+          [class.invalido]="erroUrlVisivel"
+        />
+        @if (erroUrlVisivel) {
+          <small class="dica erro">Informe um link válido começando com https://</small>
+        } @else {
+          <small class="dica">{{ dicaProvedor }}</small>
+        }
+      </div>
+
+      @if (!modoDemoAtivo()) {
+        <div class="bloco-opcional">
+          <button
+            type="button"
+            class="btn-opcional"
+            (click)="alternarTranscricaoManual()"
+            [attr.aria-expanded]="mostrarTranscricao()"
+          >
+            {{
+              mostrarTranscricao()
+                ? '− Ocultar transcrição manual'
+                : '+ Colar transcrição manualmente'
+            }}
+          </button>
+
+          @if (mostrarTranscricao()) {
+            <div class="campo campo-transcricao">
+              <label class="campo-rotulo" for="transcricaoManual">Transcrição ou roteiro</label>
+              <textarea
+                id="transcricaoManual"
+                formControlName="transcricaoManual"
+                rows="4"
+                placeholder="Opcional: útil para vídeos sem legendas ou de outras plataformas."
+              ></textarea>
+            </div>
+          }
+        </div>
+      }
+
+      <button type="submit" class="btn-acao" [disabled]="!podeEnviar()">
+        <span>{{ modoDemoAtivo() ? 'Abrir resumo demo' : 'Resumir vídeo' }}</span>
+        <svg
+          class="seta"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14"></path>
+          <path d="m12 5 7 7-7 7"></path>
+        </svg>
+      </button>
+    </form>
+  </div>
+</section>
