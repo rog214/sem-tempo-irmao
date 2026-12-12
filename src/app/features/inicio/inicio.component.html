@@ -135,9 +135,14 @@
       <div class="campo">
         <div class="campo-topo">
           <label class="campo-rotulo" for="urlVideo">Link do vídeo</label>
-          @if (idYoutubeDetectado()) {
-            <span class="tag-mono">YOUTUBE</span>
-          }
+          <div class="campo-tags">
+            @if (urlDetectadaAutomaticamente() && !modoDemoAtivo()) {
+              <span class="tag-sucesso" role="status" aria-live="polite">Link colado ✓</span>
+            }
+            @if (idYoutubeDetectado()) {
+              <span class="tag-mono">YOUTUBE</span>
+            }
+          </div>
         </div>
         <div class="campo-entrada-acao">
           <input
@@ -147,6 +152,7 @@
             inputmode="url"
             placeholder="https://www.youtube.com/watch?v=..."
             [class.invalido]="erroUrlVisivel"
+            [class.colado-sucesso]="animacaoColado()"
             (input)="aoDigitarUrl()"
           />
           @if (temUrlPreenchida() && !modoDemoAtivo()) {
@@ -177,7 +183,9 @@
         @if (erroUrlVisivel) {
           <small class="dica erro">Informe um link válido começando com https://</small>
         } @else {
-          <small class="dica">{{ dicaProvedor }}</small>
+          <small class="dica" [class.sucesso]="urlDetectadaAutomaticamente() && !modoDemoAtivo()">
+            {{ dicaProvedor }}
+          </small>
         }
       </div>
 

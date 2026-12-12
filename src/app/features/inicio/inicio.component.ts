@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -32,7 +32,7 @@ interface OpcaoProvedor {
   templateUrl: './inicio.component.html',
   styleUrl: './inicio.component.scss',
 })
-export class InicioComponent implements OnInit {
+export class InicioComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly configuracoesService = inject(ConfiguracoesService);
@@ -59,6 +59,7 @@ export class InicioComponent implements OnInit {
   readonly podeEnviar = signal(false);
   readonly temUrlPreenchida = signal(false);
   readonly urlDetectadaAutomaticamente = signal(false);
+  readonly animacaoColado = signal(false);
 
   readonly miniaturaPrevia = computed(() => {
     const id = this.idYoutubeDetectado();
@@ -67,6 +68,7 @@ export class InicioComponent implements OnInit {
 
   private urlAnteriorAntesDemo = '';
   private ultimoLinkLimpo = '';
+  private timerAnimacaoColado: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     const configAtual = this.configuracoesService.obterConfigAtual();
@@ -107,6 +109,12 @@ export class InicioComponent implements OnInit {
 
   ngOnInit(): void {
     void this.tentarPreencherUrlDaAreaTransferencia();
+  }
+
+  ngOnDestroy(): void {
+    if (this.timerAnimacaoColado) {
+      clearTimeout(this.timerAnimacaoColado);
+    }
   }
 
   @HostListener('window:focus')
@@ -156,6 +164,7 @@ export class InicioComponent implements OnInit {
 
     this.urlAnteriorAntesDemo = '';
     this.urlDetectadaAutomaticamente.set(false);
+    this.animacaoColado.set(false);
     urlCtrl.setValue('');
     urlCtrl.markAsUntouched();
     this.sincronizarSinais();
@@ -164,6 +173,9 @@ export class InicioComponent implements OnInit {
   aoDigitarUrl(): void {
     if (this.urlDetectadaAutomaticamente()) {
       this.urlDetectadaAutomaticamente.set(false);
+    }
+    if (this.animacaoColado()) {
+      this.animacaoColado.set(false);
     }
   }
 
@@ -246,10 +258,22 @@ export class InicioComponent implements OnInit {
       urlCtrl.setValue(texto);
       urlCtrl.markAsDirty();
       this.urlDetectadaAutomaticamente.set(true);
+      this.dispararAnimacaoColado();
       this.sincronizarSinais();
     } catch {
       return;
     }
+  }
+
+  private dispararAnimacaoColado(): void {
+    if (this.timerAnimacaoColado) {
+      clearTimeout(this.timerAnimacaoColado);
+    }
+    this.animacaoColado.set(true);
+    this.timerAnimacaoColado = setTimeout(() => {
+      this.animacaoColado.set(false);
+      this.timerAnimacaoColado = null;
+    }, 2200);
   }
 
   private sincronizarSinais(): void {
