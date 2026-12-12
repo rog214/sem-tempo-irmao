@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -32,7 +32,7 @@ interface OpcaoProvedor {
   templateUrl: './inicio.component.html',
   styleUrl: './inicio.component.scss',
 })
-export class InicioComponent {
+export class InicioComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly configuracoesService = inject(ConfiguracoesService);
@@ -57,6 +57,8 @@ export class InicioComponent {
   readonly provedorAtual = signal<ProvedorIa>('gemini');
   readonly idYoutubeDetectado = signal<string | null>(null);
   readonly podeEnviar = signal(false);
+  readonly temUrlPreenchida = signal(false);
+  readonly urlDetectadaAutomaticamente = signal(false);
 
   readonly miniaturaPrevia = computed(() => {
     const id = this.idYoutubeDetectado();
@@ -64,6 +66,7 @@ export class InicioComponent {
   });
 
   private urlAnteriorAntesDemo = '';
+  private ultimoLinkLimpo = '';
 
   constructor() {
     const configAtual = this.configuracoesService.obterConfigAtual();
@@ -102,9 +105,21 @@ export class InicioComponent {
     });
   }
 
+  ngOnInit(): void {
+    void this.tentarPreencherUrlDaAreaTransferencia();
+  }
+
+  @HostListener('window:focus')
+  aoFocarJanela(): void {
+    void this.tentarPreencherUrlDaAreaTransferencia();
+  }
+
   get dicaProvedor(): string {
     if (this.modoDemoAtivo()) {
       return 'Modo demonstração ativo — nenhuma chamada externa será feita.';
+    }
+    if (this.urlDetectadaAutomaticamente()) {
+      return 'Link detectado automaticamente da área de transferência.';
     }
     if (this.provedorAtual() === 'gemini') {
       return 'Analisa links públicos do YouTube diretamente, sem depender de legendas.';
@@ -128,6 +143,28 @@ export class InicioComponent {
 
   alternarTranscricaoManual(): void {
     this.mostrarTranscricao.update((visivel) => !visivel);
+  }
+
+  limparUrlVideo(): void {
+    const urlCtrl = this.formulario.get('urlVideo');
+    if (!urlCtrl || this.modoDemoAtivo()) return;
+
+    const valorAtual = String(urlCtrl.value ?? '').trim();
+    if (valorAtual) {
+      this.ultimoLinkLimpo = valorAtual;
+    }
+
+    this.urlAnteriorAntesDemo = '';
+    this.urlDetectadaAutomaticamente.set(false);
+    urlCtrl.setValue('');
+    urlCtrl.markAsUntouched();
+    this.sincronizarSinais();
+  }
+
+  aoDigitarUrl(): void {
+    if (this.urlDetectadaAutomaticamente()) {
+      this.urlDetectadaAutomaticamente.set(false);
+    }
   }
 
   resumirVideo(): void {
@@ -185,10 +222,42 @@ export class InicioComponent {
     }
   }
 
+  private async tentarPreencherUrlDaAreaTransferencia(): Promise<void> {
+    if (this.modoDemoAtivo()) return;
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.readText) return;
+    if (typeof document !== 'undefined' && !document.hasFocus()) return;
+
+    const urlCtrl = this.formulario.get('urlVideo');
+    if (!urlCtrl || urlCtrl.disabled) return;
+    if (String(urlCtrl.value ?? '').trim().length > 0) return;
+
+    try {
+      if (navigator.permissions?.query) {
+        const permissao = await navigator.permissions.query({
+          name: 'clipboard-read' as PermissionName,
+        });
+        if (permissao.state === 'denied') return;
+      }
+
+      const texto = (await navigator.clipboard.readText()).trim();
+      if (!texto || texto === this.ultimoLinkLimpo) return;
+      if (!ehUrlHttpValida(texto)) return;
+
+      urlCtrl.setValue(texto);
+      urlCtrl.markAsDirty();
+      this.urlDetectadaAutomaticamente.set(true);
+      this.sincronizarSinais();
+    } catch {
+      return;
+    }
+  }
+
   private sincronizarSinais(): void {
     const valores = this.formulario.getRawValue();
+    const urlAtual = String(valores.urlVideo ?? '').trim();
     this.provedorAtual.set((valores.provedor as ProvedorIa) || 'gemini');
-    this.idYoutubeDetectado.set(extrairIdYoutube(String(valores.urlVideo ?? '')));
+    this.idYoutubeDetectado.set(extrairIdYoutube(urlAtual));
+    this.temUrlPreenchida.set(urlAtual.length > 0);
     this.podeEnviar.set(this.formulario.valid);
   }
 }

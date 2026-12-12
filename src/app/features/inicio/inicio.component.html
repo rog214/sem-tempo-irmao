@@ -139,14 +139,41 @@
             <span class="tag-mono">YOUTUBE</span>
           }
         </div>
-        <input
-          type="url"
-          id="urlVideo"
-          formControlName="urlVideo"
-          inputmode="url"
-          placeholder="https://www.youtube.com/watch?v=..."
-          [class.invalido]="erroUrlVisivel"
-        />
+        <div class="campo-entrada-acao">
+          <input
+            type="url"
+            id="urlVideo"
+            formControlName="urlVideo"
+            inputmode="url"
+            placeholder="https://www.youtube.com/watch?v=..."
+            [class.invalido]="erroUrlVisivel"
+            (input)="aoDigitarUrl()"
+          />
+          @if (temUrlPreenchida() && !modoDemoAtivo()) {
+            <button
+              type="button"
+              class="btn-olho"
+              (click)="limparUrlVideo()"
+              aria-label="Limpar link do vídeo"
+              title="Limpar"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18"></path>
+                <path d="m6 6 12 12"></path>
+              </svg>
+            </button>
+          }
+        </div>
         @if (erroUrlVisivel) {
           <small class="dica erro">Informe um link válido começando com https://</small>
         } @else {
