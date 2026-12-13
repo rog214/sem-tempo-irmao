@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { ConfiguracoesService } from '../../core/services/configuracoes.service';
-import { IaService } from '../../core/services/ia.service';
+import { ErroTranscricaoIndisponivel, IaService } from '../../core/services/ia.service';
 import { ResultadoResumo } from '../../core/models/resumo.model';
 import { CarregandoComponent } from '../carregando/carregando.component';
 import {
@@ -29,6 +29,8 @@ export class ResumoComponent implements OnInit {
   readonly carregando = signal(true);
   readonly etapa = signal('Preparando análise do vídeo...');
   readonly erro = signal<string | null>(null);
+  readonly precisaTranscricao = signal(false);
+  readonly transcricaoRecuperacao = signal('');
   readonly resultado = signal<ResultadoResumo | null>(null);
   readonly copiado = signal(false);
 
@@ -48,7 +50,9 @@ export class ResumoComponent implements OnInit {
 
   ngOnInit(): void {
     const config = this.configuracoesService.obterConfigAtual();
-    if (!config.modoDemo && (!config.chaveApi.trim() || !config.urlVideo.trim())) {
+    const temOrigem = config.urlVideo.trim().length > 0 || config.transcricaoManual.trim().length > 0;
+
+    if (!config.modoDemo && (!config.chaveApi.trim() || !temOrigem)) {
       this.router.navigate(['/']);
       return;
     }
@@ -59,6 +63,7 @@ export class ResumoComponent implements OnInit {
   executarResumo(): void {
     this.carregando.set(true);
     this.erro.set(null);
+    this.precisaTranscricao.set(false);
     this.resultado.set(null);
     this.etapa.set('Preparando análise do vídeo...');
 
@@ -71,12 +76,26 @@ export class ResumoComponent implements OnInit {
           this.carregando.set(false);
         },
         error: (erro: Error) => {
+          this.precisaTranscricao.set(erro instanceof ErroTranscricaoIndisponivel);
           this.erro.set(
             erro?.message || 'Não foi possível gerar o resumo. Verifique os dados e tente novamente.'
           );
           this.carregando.set(false);
         },
       });
+  }
+
+  atualizarTranscricaoRecuperacao(evento: Event): void {
+    const alvo = evento.target as HTMLTextAreaElement;
+    this.transcricaoRecuperacao.set(alvo.value);
+  }
+
+  resumirComTranscricaoColada(): void {
+    const texto = this.transcricaoRecuperacao().trim();
+    if (!texto) return;
+
+    this.configuracoesService.atualizarConfig({ transcricaoManual: texto });
+    this.executarResumo();
   }
 
   async copiarMarkdown(): Promise<void> {

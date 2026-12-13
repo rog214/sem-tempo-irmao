@@ -14,6 +14,10 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius-md);
 
+  &.bloco-recuperacao {
+    max-width: 580px;
+  }
+
   h1 {
     font-size: 1.35rem;
     color: var(--text-primary);
@@ -27,6 +31,43 @@
   }
 }
 
+.dica-transcricao {
+  margin-top: 0.5rem;
+  font-size: 0.85rem !important;
+  color: var(--text-muted) !important;
+
+  strong {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+}
+
+.campo-recuperacao {
+  width: 100%;
+  margin-top: 1.15rem;
+  padding: 0.82rem 0.92rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input-border);
+  background: var(--bg-color);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  resize: vertical;
+  min-height: 132px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--text-primary);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+  }
+}
+
 .erro-codigo {
   display: inline-block;
   font-family: var(--font-mono);
@@ -36,13 +77,18 @@
   background: var(--error-soft);
   padding: 0.2rem 0.5rem;
   border-radius: var(--radius-sm);
+
+  &.aviso {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 .acoes-erro {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 1.65rem;
+  margin-top: 1.5rem;
 }
 
 .btn-contorno {
@@ -68,10 +114,15 @@
   color: var(--btn-text);
   font-size: 0.88rem;
   font-weight: 500;
-  transition: background-color 0.16s ease;
+  transition: background-color 0.16s ease, opacity 0.16s ease;
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--btn-hover);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
 }
 

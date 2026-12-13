@@ -21,6 +21,16 @@ function validarUrlVideo(controle: AbstractControl): ValidationErrors | null {
   return ehUrlHttpValida(valor) ? null : { urlInvalida: true };
 }
 
+function validarLinkOuTranscricao(grupo: AbstractControl): ValidationErrors | null {
+  const modoDemo = !!grupo.get('modoDemo')?.value;
+  if (modoDemo) return null;
+
+  const url = String(grupo.get('urlVideo')?.value ?? '').trim();
+  const transcricao = String(grupo.get('transcricaoManual')?.value ?? '').trim();
+
+  return url.length > 0 || transcricao.length > 0 ? null : { origemObrigatoria: true };
+}
+
 interface OpcaoProvedor {
   id: ProvedorIa;
   rotulo: string;
@@ -52,7 +62,7 @@ export class InicioComponent implements OnInit, OnDestroy {
 
   readonly formulario: FormGroup;
   readonly mostrarChave = signal(false);
-  readonly mostrarTranscricao = signal(false);
+  readonly mostrarTranscricaoOpcional = signal(false);
   readonly modoDemoAtivo = signal(false);
   readonly provedorAtual = signal<ProvedorIa>('gemini');
   readonly idYoutubeDetectado = signal<string | null>(null);
@@ -60,6 +70,14 @@ export class InicioComponent implements OnInit, OnDestroy {
   readonly temUrlPreenchida = signal(false);
   readonly urlDetectadaAutomaticamente = signal(false);
   readonly animacaoColado = signal(false);
+
+  readonly provedorUsaTranscricao = computed(() => this.provedorAtual() !== 'gemini');
+
+  readonly exibirCampoTranscricao = computed(
+    () =>
+      !this.modoDemoAtivo() &&
+      (this.provedorUsaTranscricao() || this.mostrarTranscricaoOpcional())
+  );
 
   readonly miniaturaPrevia = computed(() => {
     const id = this.idYoutubeDetectado();
@@ -75,16 +93,19 @@ export class InicioComponent implements OnInit, OnDestroy {
     const urlInicial = configAtual.urlVideo === URL_VIDEO_DEMO ? '' : configAtual.urlVideo;
     this.urlAnteriorAntesDemo = urlInicial;
 
-    this.formulario = this.fb.group({
-      modoDemo: [configAtual.modoDemo],
-      provedor: [configAtual.provedor, Validators.required],
-      chaveApi: [configAtual.chaveApi, Validators.required],
-      urlVideo: [urlInicial, [Validators.required, validarUrlVideo]],
-      transcricaoManual: [configAtual.transcricaoManual],
-    });
+    this.formulario = this.fb.group(
+      {
+        modoDemo: [configAtual.modoDemo],
+        provedor: [configAtual.provedor, Validators.required],
+        chaveApi: [configAtual.chaveApi, Validators.required],
+        urlVideo: [urlInicial, [validarUrlVideo]],
+        transcricaoManual: [configAtual.transcricaoManual],
+      },
+      { validators: validarLinkOuTranscricao }
+    );
 
     if (configAtual.transcricaoManual.trim().length > 0) {
-      this.mostrarTranscricao.set(true);
+      this.mostrarTranscricaoOpcional.set(true);
     }
 
     this.aplicarEstadoDemo(configAtual.modoDemo);
@@ -132,12 +153,14 @@ export class InicioComponent implements OnInit, OnDestroy {
     if (this.provedorAtual() === 'gemini') {
       return 'Analisa links públicos do YouTube diretamente, sem depender de legendas.';
     }
-    return 'Extrai automaticamente legendas e timestamps de links públicos do YouTube.';
+    return 'Opcional se colar a transcrição abaixo. Mantém título e timestamps clicáveis.';
   }
 
   get erroUrlVisivel(): boolean {
     const controle = this.formulario.get('urlVideo');
-    return !this.modoDemoAtivo() && !!controle && controle.touched && !!controle.errors?.['urlInvalida'];
+    return (
+      !this.modoDemoAtivo() && !!controle && controle.touched && !!controle.errors?.['urlInvalida']
+    );
   }
 
   selecionarProvedor(provedor: ProvedorIa): void {
@@ -150,7 +173,7 @@ export class InicioComponent implements OnInit, OnDestroy {
   }
 
   alternarTranscricaoManual(): void {
-    this.mostrarTranscricao.update((visivel) => !visivel);
+    this.mostrarTranscricaoOpcional.update((visivel) => !visivel);
   }
 
   limparUrlVideo(): void {
@@ -226,12 +249,14 @@ export class InicioComponent implements OnInit, OnDestroy {
       chaveCtrl?.updateValueAndValidity({ emitEvent: false });
 
       urlCtrl?.enable({ emitEvent: false });
-      urlCtrl?.setValidators([Validators.required, validarUrlVideo]);
+      urlCtrl?.setValidators([validarUrlVideo]);
       urlCtrl?.setValue(this.urlAnteriorAntesDemo, { emitEvent: false });
       urlCtrl?.updateValueAndValidity({ emitEvent: false });
 
       transcricaoCtrl?.enable({ emitEvent: false });
     }
+
+    this.formulario.updateValueAndValidity({ emitEvent: false });
   }
 
   private async tentarPreencherUrlDaAreaTransferencia(): Promise<void> {

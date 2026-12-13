@@ -2,14 +2,47 @@
   <app-carregando [etapa]="etapa()"></app-carregando>
 } @else if (erro()) {
   <section class="container-erro">
-    <div class="bloco-erro" role="alert">
-      <span class="erro-codigo">ERRO</span>
-      <h1>Não foi possível resumir o vídeo</h1>
-      <p>{{ erro() }}</p>
-      <div class="acoes-erro">
-        <button type="button" class="btn-contorno" (click)="voltar()">Voltar e ajustar</button>
-        <button type="button" class="btn-solido" (click)="executarResumo()">Tentar novamente</button>
-      </div>
+    <div class="bloco-erro" [class.bloco-recuperacao]="precisaTranscricao()" role="alert">
+      @if (precisaTranscricao()) {
+        <span class="erro-codigo aviso">TRANSCRIÇÃO NECESSÁRIA</span>
+        <h1>Cole a transcrição para continuar</h1>
+        <p>{{ erro() }}</p>
+        <p class="dica-transcricao">
+          No YouTube: abra a <strong>Descrição → Mostrar transcrição</strong>, copie o texto e cole
+          abaixo.
+        </p>
+
+        <textarea
+          class="campo-recuperacao"
+          rows="6"
+          aria-label="Transcrição do vídeo"
+          placeholder="Cole aqui a transcrição ou roteiro do vídeo..."
+          [value]="transcricaoRecuperacao()"
+          (input)="atualizarTranscricaoRecuperacao($event)"
+        ></textarea>
+
+        <div class="acoes-erro">
+          <button type="button" class="btn-contorno" (click)="voltar()">Voltar</button>
+          <button
+            type="button"
+            class="btn-solido"
+            [disabled]="!transcricaoRecuperacao().trim()"
+            (click)="resumirComTranscricaoColada()"
+          >
+            Resumir com esta transcrição
+          </button>
+        </div>
+      } @else {
+        <span class="erro-codigo">ERRO</span>
+        <h1>Não foi possível resumir o vídeo</h1>
+        <p>{{ erro() }}</p>
+        <div class="acoes-erro">
+          <button type="button" class="btn-contorno" (click)="voltar()">Voltar e ajustar</button>
+          <button type="button" class="btn-solido" (click)="executarResumo()">
+            Tentar novamente
+          </button>
+        </div>
+      }
     </div>
   </section>
 } @else if (resultado(); as dados) {
@@ -92,34 +125,40 @@
 
           <h1>{{ dados.video.titulo || 'Resumo do vídeo' }}</h1>
 
-          <div class="meta-rodape">
-            @if (dados.video.canal) {
-              <span class="canal">{{ dados.video.canal }}</span>
-              <span class="meta-sep" aria-hidden="true">·</span>
-            }
-            <a
-              class="link-original"
-              [href]="dados.video.urlCanonica"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <span>Assistir vídeo original</span>
-              <svg
-                viewBox="0 0 24 24"
-                width="13"
-                height="13"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.9"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M7 17 17 7"></path>
-                <path d="M7 7h10v10"></path>
-              </svg>
-            </a>
-          </div>
+          @if (dados.video.canal || dados.video.urlCanonica) {
+            <div class="meta-rodape">
+              @if (dados.video.canal) {
+                <span class="canal">{{ dados.video.canal }}</span>
+              }
+              @if (dados.video.canal && dados.video.urlCanonica) {
+                <span class="meta-sep" aria-hidden="true">·</span>
+              }
+              @if (dados.video.urlCanonica) {
+                <a
+                  class="link-original"
+                  [href]="dados.video.urlCanonica"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>Assistir vídeo original</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 17 17 7"></path>
+                    <path d="M7 7h10v10"></path>
+                  </svg>
+                </a>
+              }
+            </div>
+          }
         </div>
 
         @if (dados.video.thumbnailUrl) {

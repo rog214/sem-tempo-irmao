@@ -18,7 +18,15 @@
           </span>
           <span class="chip-texto">
             <strong>{{ modoDemoAtivo() ? 'Vídeo demonstrativo pronto' : 'Vídeo do YouTube pronto' }}</strong>
-            <span>{{ modoDemoAtivo() ? '3Blue1Brown · Aula de exemplo' : 'Extração automática habilitada' }}</span>
+            <span>
+              {{
+                modoDemoAtivo()
+                  ? '3Blue1Brown · Aula de exemplo'
+                  : provedorUsaTranscricao()
+                    ? 'Cole a transcrição ou tente extração automática'
+                    : 'Leitura direta pelo Gemini habilitada'
+              }}
+            </span>
           </span>
         </div>
       }
@@ -190,32 +198,49 @@
       </div>
 
       @if (!modoDemoAtivo()) {
-        <div class="bloco-opcional">
-          <button
-            type="button"
-            class="btn-opcional"
-            (click)="alternarTranscricaoManual()"
-            [attr.aria-expanded]="mostrarTranscricao()"
-          >
-            {{
-              mostrarTranscricao()
-                ? '− Ocultar transcrição manual'
-                : '+ Colar transcrição manualmente'
-            }}
-          </button>
+        @if (!provedorUsaTranscricao()) {
+          <div class="bloco-opcional">
+            <button
+              type="button"
+              class="btn-opcional"
+              (click)="alternarTranscricaoManual()"
+              [attr.aria-expanded]="mostrarTranscricaoOpcional()"
+            >
+              {{
+                mostrarTranscricaoOpcional()
+                  ? '− Ocultar transcrição manual'
+                  : '+ Colar transcrição manualmente'
+              }}
+            </button>
+          </div>
+        }
 
-          @if (mostrarTranscricao()) {
-            <div class="campo campo-transcricao">
-              <label class="campo-rotulo" for="transcricaoManual">Transcrição ou roteiro</label>
-              <textarea
-                id="transcricaoManual"
-                formControlName="transcricaoManual"
-                rows="4"
-                placeholder="Opcional: útil para vídeos sem legendas ou de outras plataformas."
-              ></textarea>
+        @if (exibirCampoTranscricao()) {
+          <div class="campo campo-transcricao">
+            <div class="campo-topo">
+              <label class="campo-rotulo" for="transcricaoManual">Transcrição do vídeo</label>
+              <span class="tag-mono">
+                {{ provedorUsaTranscricao() ? 'RECOMENDADO' : 'OPCIONAL' }}
+              </span>
             </div>
-          }
-        </div>
+            <textarea
+              id="transcricaoManual"
+              formControlName="transcricaoManual"
+              rows="4"
+              [placeholder]="
+                provedorUsaTranscricao()
+                  ? 'Cole a transcrição aqui (ou deixe em branco para tentar extração automática no YouTube)'
+                  : 'Opcional: útil para vídeos sem legendas ou de outras plataformas.'
+              "
+            ></textarea>
+            @if (provedorUsaTranscricao()) {
+              <small class="dica">
+                GPT e Claude não acessam links diretamente. No YouTube:
+                <strong>Descrição → Mostrar transcrição</strong>, copie e cole aqui.
+              </small>
+            }
+          </div>
+        }
       }
 
       <button type="submit" class="btn-acao" [disabled]="!podeEnviar()">

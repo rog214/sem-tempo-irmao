@@ -17,6 +17,13 @@ import {
 import { RESUMO_DEMO } from '../constants/demo-resumo.constants';
 import { extrairIdYoutube, obterNomeProvedor } from '../../shared/utils/video.util';
 
+export class ErroTranscricaoIndisponivel extends Error {
+  constructor(mensagem: string) {
+    super(mensagem);
+    this.name = 'ErroTranscricaoIndisponivel';
+  }
+}
+
 const CONFIG_APIS = {
   gemini: {
     modelo: 'gemini-3.8-flash',
@@ -112,8 +119,8 @@ export class IaService {
     if (!idYoutube) {
       return throwError(
         () =>
-          new Error(
-            'A extração automática funciona com links públicos do YouTube. Para vídeos de outras plataformas, volte e cole a transcrição manualmente.'
+          new ErroTranscricaoIndisponivel(
+            'A extração automática funciona apenas com links públicos do YouTube. Cole a transcrição abaixo para gerar o resumo.'
           )
       );
     }
@@ -200,8 +207,8 @@ export class IaService {
         if (!dadosVideo.temTranscricao || !dadosVideo.transcricao) {
           return throwError(
             () =>
-              new Error(
-                `Este vídeo não possui legendas públicas disponíveis para ${obterNomeProvedor(provedor)}. Você pode usar o Google Gemini (que analisa o vídeo diretamente sem precisar de legendas) ou colar a transcrição manualmente.`
+              new ErroTranscricaoIndisponivel(
+                `Não foi possível extrair legendas públicas deste vídeo para ${obterNomeProvedor(provedor)} (o vídeo pode não ter legendas ou o YouTube bloqueou a coleta automática).`
               )
           );
         }
@@ -358,6 +365,9 @@ export class IaService {
   }
 
   private falharComMensagemTratada(erro: unknown, provedor: ProvedorIa): Observable<never> {
+    if (erro instanceof ErroTranscricaoIndisponivel) {
+      return throwError(() => erro);
+    }
     return throwError(() => new Error(this.traduzirErro(erro, provedor)));
   }
 

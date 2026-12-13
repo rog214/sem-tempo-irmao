@@ -407,6 +407,11 @@ textarea {
   color: var(--text-muted);
   line-height: 1.48;
 
+  strong {
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
   &.erro {
     color: var(--error);
   }
@@ -421,7 +426,7 @@ textarea {
 }
 
 .bloco-opcional {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.1rem;
 }
 
 .btn-opcional {
@@ -440,8 +445,7 @@ textarea {
 }
 
 .campo-transcricao {
-  margin-top: 0.9rem;
-  margin-bottom: 0;
+  animation: revelarEditorial 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-acao {
